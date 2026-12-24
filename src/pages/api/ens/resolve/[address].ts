@@ -1,9 +1,9 @@
-import { getPublicClient } from '@wagmi/core'
 import { readNetwork } from 'constants/networks'
 import { getLogger } from 'lib/logger'
+import { NetworkName } from 'models/networkName'
 import { NextApiRequest, NextApiResponse } from 'next'
-import { wagmiConfig } from 'contexts/Para/Providers'
-import { isAddress } from 'viem'
+import { createPublicClient, http, isAddress } from 'viem'
+import { mainnet, sepolia } from 'viem/chains'
 import { normalize } from 'viem/ens'
 
 const logger = getLogger('api/ens/resolve/[address]')
@@ -21,7 +21,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
       return res.status(400).json({ error: 'address is required' })
     }
 
-    const response = await resolveUsingWagmiClient(addressOrEnsName)
+    const response = await resolveEns(addressOrEnsName)
 
     if (!response) {
       return res.status(404).json({ error: 'address or ens name not found' })
@@ -41,15 +41,11 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
 
 export default handler
 
-const resolveUsingWagmiClient = async (addressOrEnsName: string) => {
-  const client = getPublicClient(wagmiConfig, {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    chainId: readNetwork.chainId as any,
+const resolveEns = async (addressOrEnsName: string) => {
+  const client = createPublicClient({
+    chain: readNetwork.name === NetworkName.sepolia ? sepolia : mainnet,
+    transport: http(readNetwork.rpcUrl),
   })
-
-  if (!client) {
-    throw new Error('Failed to get public client')
-  }
 
   let response
 
